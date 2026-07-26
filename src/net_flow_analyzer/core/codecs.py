@@ -238,7 +238,9 @@ def flows_to_frame(records: list[FlowRecord]) -> pd.DataFrame:
                 "conn_state": r.conn_state or "",
                 "history": r.history or "",
                 "direction": (
-                    r.direction if isinstance(r.direction, str) else r.direction.value
+                    r.direction
+                    if isinstance(r.direction, str)
+                    else getattr(r.direction, "value", "unknown")
                 ),
                 "is_private_src": bool(r.is_private_src),
                 "is_private_dst": bool(r.is_private_dst),

@@ -2,11 +2,13 @@
 
 from datetime import datetime, timezone
 
+from net_flow_analyzer.core import FlowRecord as FlowRecordPublic
 from net_flow_analyzer.core.models import (
     AnalysisConfig,
     AnalysisContext,
     AnalysisSummary,
     Direction,
+    EntityType,
     Finding,
     FlowRecord,
     ParseReport,
@@ -14,6 +16,11 @@ from net_flow_analyzer.core.models import (
     SourceInfo,
     coalesce_total,
 )
+
+
+def test_core_package_reexports_models():
+    assert FlowRecordPublic is FlowRecord
+
 
 
 def test_coalesce_total_only_resp():
@@ -125,24 +132,28 @@ def test_flow_record_and_finding_json():
     assert back.tags == ["sample"]
     assert back.bytes_total == 49200
 
-    # only resp set → total 100 via from_dict recompute path
-    partial = FlowRecord(
-        flow_id="x:1",
-        timestamp=ts,
-        src_ip="10.0.0.1",
-        dst_ip="203.0.113.1",
-        proto="tcp",
-        direction="outbound",
-        is_private_src=True,
-        is_private_dst=False,
-        line_no=1,
-        parser_id="zeek_conn_tsv_v1",
-        bytes_orig=None,
-        bytes_resp=100,
-        bytes_total=coalesce_total(None, 100),
-        pkts_total=0,
+    # only resp set → total 100 via from_dict recompute path (omit bytes_total/pkts_total)
+    recovered = FlowRecord.from_dict(
+        {
+            "flow_id": "x:1",
+            "timestamp": ts.isoformat(),
+            "src_ip": "10.0.0.1",
+            "dst_ip": "203.0.113.1",
+            "proto": "tcp",
+            "direction": None,  # explicit null → unknown
+            "is_private_src": True,
+            "is_private_dst": False,
+            "line_no": 1,
+            "parser_id": "zeek_conn_tsv_v1",
+            "bytes_orig": None,
+            "bytes_resp": 100,
+            "pkts_orig": None,
+            "pkts_resp": None,
+        }
     )
-    assert partial.bytes_total == 100
+    assert recovered.bytes_total == 100
+    assert recovered.pkts_total == 0
+    assert recovered.direction == Direction.UNKNOWN.value
 
     f = Finding(
         finding_id="f3a91c02",
@@ -168,6 +179,17 @@ def test_flow_record_and_finding_json():
     fback = Finding.from_dict(fd)
     assert fback.metrics["unique_dst_ports"] == 87
     assert fback.flow_ids == ["conn_log_a1b2c3d4:42"]
+
+    # explicit null severity/entity_type → defaults
+    f_null = Finding.from_dict(
+        {
+            **fd,
+            "severity": None,
+            "entity_type": None,
+        }
+    )
+    assert f_null.severity == Severity.LOW.value
+    assert f_null.entity_type == EntityType.GLOBAL.value
 
 
 def test_analysis_summary_status():

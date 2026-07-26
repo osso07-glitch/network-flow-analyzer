@@ -153,8 +153,8 @@ def test_flows_empty_frame():
     assert frame_to_flows(df) == []
 
 
-def test_flows_nullable_sides_and_coalesce():
-    """Only resp bytes set → total 100; null ports survive round-trip."""
+def test_flows_nullable_sides_and_coalesce(tmp_path: Path):
+    """Only resp bytes set → total 100; null ports survive frame + Parquet round-trip."""
     ts = datetime(2026, 3, 12, 3, 14, 8, tzinfo=timezone.utc)
     r = FlowRecord(
         flow_id="s:1",
@@ -187,3 +187,10 @@ def test_flows_nullable_sides_and_coalesce():
     assert back[0].src_port is None
     assert back[0].timestamp_end is None
     assert back[0].duration is None
+
+    path = tmp_path / "flows_nullable.parquet"
+    df.to_parquet(path, index=False)
+    loaded = frame_to_flows(pd.read_parquet(path))
+    assert loaded[0].bytes_total == 100
+    assert loaded[0].bytes_resp == 100
+    assert loaded[0].src_port is None
