@@ -30,16 +30,15 @@ class RateBaseline:
 def leave_one_out_mean_std(values: Sequence[float], index: int) -> tuple[float, float] | None:
     """Mean/std of all points except ``index`` (sample std, ddof=1).
 
-    Returns None if fewer than 7 remaining points (design: |X_-i| < 7),
-    or if the leave-one-out set has any non-finite values (NaN/Inf).
+    Non-finite peers (NaN/Inf) are dropped before the baseline, matching MAD/IQR.
+    Returns None if fewer than 7 finite remaining points (design: |X_-i| < 7).
     """
     arr = np.asarray(values, dtype=float)
     if index < 0 or index >= len(arr):
         raise IndexError("index out of range")
     others = np.delete(arr, index)
+    others = others[np.isfinite(others)]
     if len(others) < 7:
-        return None
-    if not np.all(np.isfinite(others)):
         return None
     mu = float(np.mean(others))
     sigma = float(np.std(others, ddof=1))

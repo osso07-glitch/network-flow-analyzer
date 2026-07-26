@@ -182,20 +182,38 @@ def test_flag_zscore_skips_nan_and_inf_candidates():
 
 
 def test_flag_zscore_nan_elsewhere_does_not_crash_finite_spike():
-    """Finite spike with a NaN elsewhere: skip bad LOO sets; no int(NaN) crash."""
+    """Finite spike with a NaN elsewhere: LOO/MAD drop non-finite peers; still flag spike."""
     values = [1, 2, 1, 2, 1, 2, 1, float("nan"), 1, 2, 40]
     idx = pd.date_range("2026-03-12", periods=len(values), freq="10min", tz="UTC")
     counts = pd.Series(values, index=idx)
+    # LOO ignores NaN peers; ≥7 finite others → flags the 20× spike (non-circular)
     flags = flag_zscore_buckets(
         counts, z_threshold=3.0, min_bucket_count=5, baseline_mode="leave_one_out"
     )
-    assert isinstance(flags, list)
+    assert len(flags) >= 1
+    assert flags[0].count == 40
+    assert flags[0].score >= 3.0
+    assert flags[0].mean is not None and flags[0].mean < 5.0
     # MAD path still flags the finite spike (ignores non-finite in baseline)
     mad_flags = flag_zscore_buckets(
         counts, z_threshold=3.0, min_bucket_count=5, baseline_mode="mad"
     )
     assert len(mad_flags) >= 1
     assert mad_flags[0].count == 40
+
+
+def test_leave_one_out_filters_non_finite_peers():
+    """LOO baseline uses finite others only; needs |finite| >= 7."""
+    # 10 finite peers + NaN excluded → 10 finite ≥ 7 → ok
+    vals = [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, float("nan"), 1.0, 2.0, 40.0]
+    ms = leave_one_out_mean_std(vals, len(vals) - 1)
+    assert ms is not None
+    mu, sigma = ms
+    assert mu == pytest.approx(1.5, abs=0.2)
+    assert sigma < 1.0
+    # Only 6 finite peers after drop → None
+    short = [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, float("nan"), 40.0]
+    assert leave_one_out_mean_std(short, len(short) - 1) is None
 
 
 def test_flag_iqr_skips_non_finite():
