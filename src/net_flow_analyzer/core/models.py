@@ -196,6 +196,9 @@ class AnalysisContext:
     exclude_private_src: bool = False  # informational; already applied in service
     exclude_private_dst: bool = False
     only_outbound: bool = False
+    # Detectors may append strings (e.g. "long_lived truncated: N→200");
+    # detect_service folds these into AnalysisSummary.warnings.
+    warnings: list[str] = field(default_factory=list)
 
     @classmethod
     def from_config(cls, config: AnalysisConfig, *, analysis_id: str) -> AnalysisContext:
