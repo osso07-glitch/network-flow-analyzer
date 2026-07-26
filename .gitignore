@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/raw/**
+data/flows/**
+data/baselines/**
+data/findings/**
+data/_uploads/**
+meta/*.db
+.DS_Store
