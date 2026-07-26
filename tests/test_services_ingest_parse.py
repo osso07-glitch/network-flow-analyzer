@@ -192,10 +192,12 @@ def test_samples_exist_and_parse_counts():
 
 
 def test_volume_spike_has_enough_10m_buckets():
-    """Structural readiness for default volume_spike (bucket_minutes=10, ≥8 buckets).
+    """Structural readiness for default volume_spike (bucket_minutes=10).
 
-    No detector_id assertions — only observed 10-minute window count.
+    Requires ≥8 observed buckets, non-zero baseline leave-one-out σ (varied
+    baseline totals), and a spike window ≫ baseline mean. No detector_id asserts.
     """
+    import numpy as np
     import pandas as pd
 
     info = store_upload(SAMPLES / "zeek_conn_volume_spike.log")
@@ -203,8 +205,28 @@ def test_volume_spike_has_enough_10m_buckets():
     assert report.n_flows >= 50
     df = load_flows(info.source_id, columns=["timestamp", "bytes_total"])
     ts = pd.to_datetime(df["timestamp"], utc=True)
-    n_buckets = int(ts.dt.floor("10min").nunique())
+    bucket = ts.dt.floor("10min")
+    totals = df.groupby(bucket, sort=True)["bytes_total"].sum().astype(float)
+    n_buckets = len(totals)
     assert n_buckets >= 8, f"observed_10m_buckets={n_buckets}"
+
+    # Spike = last (highest) bucket; baseline = the rest with lower totals
+    # Use rank: largest bucket is the spike; remainder is baseline.
+    order = totals.sort_values()
+    spike_total = float(order.iloc[-1])
+    baseline = order.iloc[:-1].to_numpy(dtype=float)
+    base_std = float(np.std(baseline, ddof=1)) if len(baseline) > 1 else 0.0
+    assert base_std > 0.0, "baseline 10m bucket totals must vary (LOO sigma > 0)"
+    assert len(np.unique(baseline)) >= 2
+    mean_base = float(baseline.mean())
+    assert mean_base > 0
+    assert spike_total >= 20.0 * mean_base, (
+        f"spike/mean_base={spike_total / mean_base:.2f} expected ≥20"
+    )
+    # LOO z on spike vs baseline would be scorable under design skip rule
+    assert base_std >= 1e-9
+    z = (spike_total - mean_base) / base_std
+    assert z >= 3.0, f"structural LOO z={z:.2f}"
 
 
 def test_load_sample_parses_by_default():
