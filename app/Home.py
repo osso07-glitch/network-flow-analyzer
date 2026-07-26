@@ -66,9 +66,13 @@ st.markdown(
 | 3 | Zeek conn.log parser + iputil | Done |
 | 4 | Ingest/parse services + samples | Done |
 | 5 | Generic CSV flow parser | Done |
-| 6–9 | Stats, detectors, pipeline (parallel) | In progress |
-| **10** | Explore aggregations + Import/Explore UI | **Done** |
-| 11+ | Anomalies/Report UI, CLI polish | Planned |
+| 6 | Stats helpers + detector registry | Done |
+| 7 | Rule detectors (port/host scan, long-lived) | Done |
+| 8 | Stat detectors (volume spike, rare dest) | Done |
+| 9 | Detect pipeline + headless CLI | Done |
+| 10 | Explore aggregations + Import/Explore UI | Done |
+| 11 | Anomalies/Report UI + MD export | Done |
+| **12** | CLI polish + **v0.1.0** | **Done** |
 """
 )
 

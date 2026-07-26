@@ -4,13 +4,14 @@ Local **Network Traffic / Flow Analyzer** for Zeek `conn.log` and generic CSV fl
 
 **Import → Explore → Anomalies (rules + stats) → Report**
 
-**Status:** **v0.1.0** scaffold — package, Docker, empty Streamlit multipage shell.
+**Status:** **v0.1.0** — full local pipeline (UI + headless CLI).
 
 ## Docs
 
 | Doc | What |
 |-----|------|
 | [docs/design.md](docs/design.md) | Full v0.1 design (schemas, detectors, PR plan) |
+| [docs/walkthrough.md](docs/walkthrough.md) | UI + headless walkthrough |
 
 ## Quick start (local)
 
@@ -39,15 +40,29 @@ net-flow-analyzer ui
 pytest
 ```
 
-## CLI
+## CLI (headless)
 
 ```bash
-net-flow-analyzer ui
-# same via:
-python -m net_flow_analyzer ui
+# list detectors
+net-flow-analyzer list-detectors
+
+# parse → detect → report in one step
+net-flow-analyzer analyze data/samples/zeek_conn_portscan.log --report
+
+# step by step
+net-flow-analyzer parse data/samples/zeek_conn_portscan.log
+net-flow-analyzer detect --source-id <source_id> --report
+net-flow-analyzer report --analysis-id <analysis_id> --format md
+
+# inventory
+net-flow-analyzer list-sources --with-analyses
+net-flow-analyzer list-analyses
 ```
 
-Headless parse / detect / report commands land in later PRs.
+Same via `python -m net_flow_analyzer …`.
+
+`analyze` / `detect` print JSON with `n_flows`, `unparsed_rate`, `n_findings`,
+`by_detector`, `status`, and `warnings` (design observability). `--quiet` prints only ids.
 
 ## Quick start (Docker)
 
@@ -67,28 +82,29 @@ Data persists in `./data` and `./meta`.
 | Auth | **None** — do not expose to the network |
 | Data | Local filesystem + SQLite; **no telemetry** |
 | Uploads | Cap via `NET_FLOW_MAX_UPLOAD_MB` (default **250**) |
+| Reports | HTML escapes flow-derived fields |
 | Content | Flow records may include internal IPs, hostnames, and peer endpoints — treat as sensitive |
 
 ## Layout
 
 ```text
 app/                      Streamlit multipage UI (thin shell)
-src/net_flow_analyzer/    parsers, detectors, services (built out in later PRs)
-data/samples/             sample flow fixtures (later PRs)
+src/net_flow_analyzer/    parsers, detectors, services, export
+data/samples/             synthetic Zeek/CSV flow fixtures (RFC5737 IPs)
 data/raw|flows|findings   runtime artifacts (gitignored bodies)
 meta/                     SQLite job history
-docs/                     design
+docs/                     design + walkthrough
 tests/
 ```
 
-## v0.1 scope (planned)
+## v0.1 scope
 
 **In**
 
 - Zeek `conn.log` (TSV `#fields` + JSON/JSONL) and generic CSV with column mapping
 - Canonical flows as Parquet; 5 explainable detectors (port/host scan, volume spike, rare destination, long-lived)
 - Streamlit UI + headless CLI
-- JSON/CSV findings + Markdown reports
+- JSON/CSV/Parquet findings + Markdown/HTML reports
 
 **Out**
 
@@ -96,6 +112,27 @@ tests/
 - NetFlow/IPFIX binary parsers
 - ML models / multi-tenant SaaS
 - GeoIP / threat intel enrichment
+
+## Detectors
+
+| detector_id | Category |
+|-------------|----------|
+| `port_scan` | rule |
+| `host_scan` | rule |
+| `volume_spike` | statistical |
+| `rare_destination` | statistical |
+| `long_lived` | rule |
+
+## Sizing
+
+| Tier | Flows | Expectation |
+|------|-------|-------------|
+| Comfortable interactive | ≤ **500,000** | Full UI path on laptop (8–16 GB RAM) |
+| Best-effort UI | 500k–**1,000,000** | Warn; column-subset detect |
+| CLI / offline | up to **~2M** | Prefer headless `detect` |
+
+Upload hard cap: `NET_FLOW_MAX_UPLOAD_MB` (default **250**). Soft large/very-large
+warnings at 50 MB / 200 MB (UI confirm).
 
 ## Environment
 

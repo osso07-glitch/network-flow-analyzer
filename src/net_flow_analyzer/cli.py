@@ -1,4 +1,4 @@
-"""CLI — UI launcher and headless parse / detect / analyze (v0.1)."""
+"""CLI — UI launcher and headless parse / detect / report (v0.1)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,11 @@ examples:
   net-flow-analyzer ui
   net-flow-analyzer parse data/samples/zeek_conn_portscan.log
   net-flow-analyzer detect --source-id <id>
-  net-flow-analyzer analyze data/samples/zeek_conn_portscan.log
+  net-flow-analyzer analyze data/samples/zeek_conn_portscan.log --report
+  net-flow-analyzer report --analysis-id <id> --format md
   net-flow-analyzer list-detectors
+  net-flow-analyzer list-sources --with-analyses
+  net-flow-analyzer list-analyses
 
 security:
   Binds to 127.0.0.1 by default. No authentication. Treat flow data as sensitive.
@@ -95,11 +98,26 @@ def _cmd_parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _enrich_detect_payload(summary, source_id: str) -> dict:
+    """Add design observability fields: n_flows, unparsed_rate, by_detector, …"""
+    from net_flow_analyzer.services.parse_service import load_parse_report
+
+    payload = summary.to_dict()
+    parse_report = load_parse_report(source_id)
+    if parse_report is not None:
+        payload.setdefault("n_flows", parse_report.n_flows)
+        payload.setdefault("n_unparsed", parse_report.n_unparsed)
+        payload.setdefault("unparsed_rate", parse_report.unparsed_rate)
+    # by_detector / n_findings / status / warnings already on AnalysisSummary
+    payload.setdefault("by_detector", getattr(summary, "by_detector", {}) or {})
+    return payload
+
+
 def _cmd_detect(args: argparse.Namespace) -> int:
     ensure_runtime_dirs()
     from net_flow_analyzer.core.models import AnalysisConfig
     from net_flow_analyzer.services.detect_service import run_analysis
-    from net_flow_analyzer.services.parse_service import load_parse_report
+    from net_flow_analyzer.services.report_service import render_report
 
     source_id = args.source_id
     if not source_id:
@@ -124,15 +142,15 @@ def _cmd_detect(args: argparse.Namespace) -> int:
 
     summary = run_analysis(source_id, config)
 
+    if args.report:
+        path = render_report(summary.analysis_id, args.report_format, write=True)
+        if not args.quiet:
+            print(f"report_path: {path}", file=sys.stderr)
+
     if args.quiet:
         print(summary.analysis_id)
     else:
-        parse_report = load_parse_report(source_id)
-        payload = summary.to_dict()
-        if parse_report is not None:
-            payload.setdefault("n_flows", parse_report.n_flows)
-            payload.setdefault("unparsed_rate", parse_report.unparsed_rate)
-        print(json.dumps(payload, indent=2))
+        print(json.dumps(_enrich_detect_payload(summary, source_id), indent=2))
     return 0 if summary.status != "error" else 2
 
 
@@ -169,11 +187,25 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         exclude_private_dst=args.exclude_private_dst,
         only_outbound=args.only_outbound,
         min_flows_for_stats=args.min_flows_for_stats,
+        report=args.report,
+        report_format=args.report_format,
         quiet=args.quiet,
     )
     if not args.quiet:
         print(json.dumps({"source_id": source_id, "phase": "parsed"}, indent=2), file=sys.stderr)
     return _cmd_detect(detect_ns)
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    ensure_runtime_dirs()
+    from net_flow_analyzer.services.report_service import render_report
+
+    path = render_report(args.analysis_id, args.format, write=True)
+    if args.stdout:
+        print(Path(path).read_text(encoding="utf-8"))
+    else:
+        print(str(path))
+    return 0
 
 
 def _cmd_list_detectors(_: argparse.Namespace) -> int:
@@ -195,6 +227,31 @@ def _cmd_list_detectors(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_list_sources(args: argparse.Namespace) -> int:
+    ensure_runtime_dirs()
+    from net_flow_analyzer.meta.db import list_analyses, list_sources
+
+    sources = list_sources(limit=args.limit)
+    if args.with_analyses:
+        for s in sources:
+            s["analyses"] = list_analyses(source_id=s["source_id"], limit=20)
+    print(json.dumps(sources, indent=2))
+    return 0
+
+
+def _cmd_list_analyses(args: argparse.Namespace) -> int:
+    ensure_runtime_dirs()
+    from net_flow_analyzer.meta.db import list_analyses
+
+    rows = list_analyses(
+        source_id=args.source_id,
+        status=args.status,
+        limit=args.limit,
+    )
+    print(json.dumps(rows, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="net-flow-analyzer",
@@ -209,7 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
     ui.set_defaults(func=_cmd_ui)
 
     parse = sub.add_parser("parse", help="Ingest + parse a flow log (headless)")
-    parse.add_argument("path", help="Path to .log / .json flow file")
+    parse.add_argument("path", help="Path to .log / .json / .csv flow file")
     parse.add_argument("--name", help="Original filename override")
     parse.add_argument("--tz", default="UTC", help="Timezone for naive timestamps")
     parse.add_argument("--parser", default=None, help="Parser id (default: auto)")
@@ -251,6 +308,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=50,
         help="Service floor for statistical detectors without requires_min_flows",
     )
+    detect.add_argument("--report", action="store_true", help="Also write Markdown/HTML report")
+    detect.add_argument(
+        "--report-format",
+        choices=["md", "html"],
+        default="md",
+        help="Report format when --report is set",
+    )
     detect.add_argument("--quiet", "-q", action="store_true", help="Print only analysis_id")
     detect.set_defaults(func=_cmd_detect)
 
@@ -267,11 +331,35 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--exclude-private-dst", action="store_true")
     analyze.add_argument("--only-outbound", action="store_true")
     analyze.add_argument("--min-flows-for-stats", type=int, default=50)
+    analyze.add_argument("--report", action="store_true", help="Also write Markdown/HTML report")
+    analyze.add_argument(
+        "--report-format",
+        choices=["md", "html"],
+        default="md",
+        help="Report format when --report is set",
+    )
     analyze.add_argument("--quiet", "-q", action="store_true")
     analyze.set_defaults(func=_cmd_analyze)
 
+    report = sub.add_parser("report", help="Render Markdown/HTML report for an analysis")
+    report.add_argument("--analysis-id", required=True)
+    report.add_argument("--format", choices=["md", "html"], default="md")
+    report.add_argument("--stdout", action="store_true", help="Print report body to stdout")
+    report.set_defaults(func=_cmd_report)
+
     ld = sub.add_parser("list-detectors", help="List detector registry as JSON")
     ld.set_defaults(func=_cmd_list_detectors)
+
+    ls = sub.add_parser("list-sources", help="List ingested sources from SQLite meta")
+    ls.add_argument("--limit", type=int, default=50)
+    ls.add_argument("--with-analyses", action="store_true", help="Nest recent analyses per source")
+    ls.set_defaults(func=_cmd_list_sources)
+
+    la = sub.add_parser("list-analyses", help="List analyses from SQLite meta")
+    la.add_argument("--source-id", default=None, help="Filter by source_id")
+    la.add_argument("--status", default=None, help="Filter by status (ok|warn|error|stale)")
+    la.add_argument("--limit", type=int, default=50)
+    la.set_defaults(func=_cmd_list_analyses)
 
     return p
 

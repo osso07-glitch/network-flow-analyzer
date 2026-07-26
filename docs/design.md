@@ -6,8 +6,8 @@
 | **Author / Owner** | oscars |
 | **Reviewers** | TBD |
 | **Date** | 2026-07-26 |
-| **Revised** | 2026-07-26 (review pass: port_scan severity, RFC5737 iputil, scan two-pointer, dual-write, coalesce totals, global filters) |
-| **Status** | Draft (implementation-ready after this revision) |
+| **Revised** | 2026-07-26 (v0.1.0 release: full UI + headless CLI; PR1–PR12 complete) |
+| **Status** | **Implemented — v0.1.0** |
 | **Related** | Patterns informed by `/Users/oscars/Sandbox/security-log-analyzer` (primary: detectors, findings, pandas + Parquet + SQLite meta) and `/Users/oscars/Sandbox/cve-trend-analyzer` (latest design-doc style); `/Users/oscars/Sandbox/data-cleaner` workflow shape only (**Polars** — patterns only, **no code coupling**) |
 | **Target path** | `/Users/oscars/Sandbox/network-flow-analyzer/` |
 | **Package name** | `net_flow_analyzer` |
