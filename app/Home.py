@@ -61,7 +61,7 @@ st.markdown(
     """
 | PR | Scope | Status |
 |----|--------|--------|
-| **1** | Scaffold, Docker, empty multipage app | **In progress** |
+| **1** | Scaffold, Docker, empty multipage app | **Done** |
 | 2+ | Models, parsers, detectors, UI, CLI | Planned |
 """
 )

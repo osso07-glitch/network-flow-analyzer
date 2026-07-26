@@ -17,9 +17,12 @@ fi
   "$ROOT/.venv/bin/python" -m pip install -e ".[dev]"
 }
 
+HOST="${NET_FLOW_HOST:-127.0.0.1}"
+PORT="${NET_FLOW_PORT:-8504}"
+
 echo "Using: $("$ROOT/.venv/bin/python" -c 'import sys; print(sys.executable)')"
-echo "Starting Streamlit at http://127.0.0.1:8504"
+echo "Starting Streamlit at http://${HOST}:${PORT}"
 exec "$ROOT/.venv/bin/python" -m streamlit run "$ROOT/app/Home.py" \
-  --server.address 127.0.0.1 \
-  --server.port 8504 \
+  --server.address "$HOST" \
+  --server.port "$PORT" \
   --browser.gatherUsageStats false

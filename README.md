@@ -107,6 +107,7 @@ tests/
 | `NET_FLOW_PORT` | `8504` | Streamlit port |
 | `NET_FLOW_MAX_UPLOAD_MB` | `250` | Upload hard cap |
 | `NET_FLOW_COMFORT_FLOWS` | `500000` | Soft interactive size |
+| `NET_FLOW_PREVIEW_ROWS` | `5000` | Preview / sample row cap |
 | `NET_FLOW_LARGE_FILE_MB` | `50` | Soft “large” warning |
 | `NET_FLOW_VERY_LARGE_FILE_MB` | `200` | Requires confirm in UI |
 

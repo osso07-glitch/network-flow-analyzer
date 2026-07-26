@@ -18,6 +18,9 @@ RUN pip install --upgrade pip && pip install .
 
 EXPOSE 8504
 
-# Bind 0.0.0.0 inside the container so published ports work.
+# Expand NET_FLOW_HOST / NET_FLOW_PORT so compose/env overrides retarget Streamlit.
 # Prefer keeping the host publish on 127.0.0.1 (see docker-compose).
-CMD ["streamlit", "run", "app/Home.py", "--server.address", "0.0.0.0", "--server.port", "8504", "--browser.gatherUsageStats", "false"]
+CMD streamlit run app/Home.py \
+  --server.address "${NET_FLOW_HOST:-0.0.0.0}" \
+  --server.port "${NET_FLOW_PORT:-8504}" \
+  --browser.gatherUsageStats false
