@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+import math
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -46,8 +48,6 @@ def _looks_like_ip(ip: str) -> bool:
     ``is_private_ip`` returns False for both public and invalid; we need a
     separate validity check for direction=unknown on malformed endpoints.
     """
-    import ipaddress
-
     text = ip.strip()
     if text.startswith("[") and text.endswith("]"):
         text = text[1:-1]
@@ -63,14 +63,11 @@ def pick_side_int(
     primary: str,
     fallback: str | None = None,
 ) -> int | None:
-    """Prefer primary key; if unset/missing, try fallback (K18 per-side)."""
+    """Prefer primary key; if unset/missing/non-int, try fallback (K18 per-side)."""
     v = _optional_int(row.get(primary))
     if v is not None:
         return v
-    # Distinguish explicit 0 (already returned) from missing/unset
-    if primary in row and not _is_unset(row.get(primary)):
-        # present but non-int → treat as unset and try fallback
-        pass
+    # Explicit 0 already returned above; non-int / unset primary → fallback.
     if fallback is not None:
         return _optional_int(row.get(fallback))
     return None
@@ -84,6 +81,13 @@ def _is_unset(value: object) -> bool:
     return False
 
 
+def _finite_number(value: float) -> float | None:
+    """Return value only if finite; NaN/Inf → None (treat as unset)."""
+    if math.isnan(value) or math.isinf(value):
+        return None
+    return value
+
+
 def _optional_int(value: object) -> int | None:
     if _is_unset(value):
         return None
@@ -92,13 +96,15 @@ def _optional_int(value: object) -> int | None:
     if isinstance(value, int):
         return value
     if isinstance(value, float):
-        return int(value)
+        finite = _finite_number(value)
+        return None if finite is None else int(finite)
     try:
         s = str(value).strip()
         if not s or s in ("-", "(empty)"):
             return None
-        return int(float(s))
-    except (TypeError, ValueError):
+        finite = _finite_number(float(s))
+        return None if finite is None else int(finite)
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -108,13 +114,13 @@ def _optional_float(value: object) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return _finite_number(float(value))
     try:
         s = str(value).strip()
         if not s or s in ("-", "(empty)"):
             return None
-        return float(s)
-    except (TypeError, ValueError):
+        return _finite_number(float(s))
+    except (TypeError, ValueError, OverflowError):
         return None
 
 

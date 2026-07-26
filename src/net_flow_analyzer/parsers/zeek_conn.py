@@ -212,7 +212,13 @@ class ZeekConnJsonParser:
             mapped = flatten_zeek_row(obj)
         else:
             mapped = flatten_zeek_row(row)
-            raw = str(row.get("_raw", ""))
+            raw = str(mapped.pop("_raw", None) or row.get("_raw") or "")
+            if not raw:
+                # Preserve audit text for dict/array call paths
+                raw = json.dumps(
+                    {k: v for k, v in mapped.items()},
+                    default=str,
+                )
 
         err = _validate_required(mapped)
         if err:
@@ -383,6 +389,30 @@ def _parse_tsv_text(
     return batch
 
 
+def _append_json_obj_result(
+    batch: FlowParseBatch,
+    parser: ZeekConnJsonParser,
+    obj: dict[str, Any],
+    *,
+    line_no: int,
+    source_id: str,
+) -> None:
+    """Parse one JSON object and append flow or unparsed to batch."""
+    payload = dict(obj)
+    payload["_raw"] = json.dumps(obj, default=str)
+    result = parser.try_parse_row(payload, line_no=line_no, source_id=source_id)
+    if result.flow is None:
+        batch.unparsed.append(
+            UnparsedRecord(
+                line_no=line_no,
+                raw=payload["_raw"][:500],
+                reason=result.error or "no_match",
+            )
+        )
+    else:
+        batch.flows.append(result.flow)
+
+
 def _parse_json_text(
     lines: list[str],
     *,
@@ -392,7 +422,7 @@ def _parse_json_text(
     parser = ZeekConnJsonParser(tz_name=tz_name)
     batch = FlowParseBatch(parser_id=parser.parser_id)
 
-    # Whole-file JSON array?
+    # Whole-file JSON array or pretty-printed single object?
     joined = "\n".join(lines).strip()
     if joined.startswith("["):
         try:
@@ -407,17 +437,21 @@ def _parse_json_text(
                         UnparsedRecord(line_no=i, raw=str(obj)[:200], reason="bad_json")
                     )
                     continue
-                result = parser.try_parse_row(obj, line_no=i, source_id=source_id)
-                if result.flow is None:
-                    batch.unparsed.append(
-                        UnparsedRecord(
-                            line_no=i,
-                            raw=json.dumps(obj, default=str)[:500],
-                            reason=result.error or "no_match",
-                        )
-                    )
-                else:
-                    batch.flows.append(result.flow)
+                _append_json_obj_result(
+                    batch, parser, obj, line_no=i, source_id=source_id
+                )
+            return batch
+
+    if joined.startswith("{"):
+        try:
+            obj = json.loads(joined)
+        except json.JSONDecodeError:
+            obj = None
+        if isinstance(obj, dict):
+            batch.n_lines += 1
+            _append_json_obj_result(
+                batch, parser, obj, line_no=1, source_id=source_id
+            )
             return batch
 
     # JSONL

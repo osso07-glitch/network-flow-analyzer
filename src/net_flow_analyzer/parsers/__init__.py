@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable
 
 from net_flow_analyzer.parsers.base import (
     FlowParseBatch,
@@ -15,7 +14,10 @@ from net_flow_analyzer.parsers.base import (
 from net_flow_analyzer.parsers.zeek_conn import (
     ZeekConnJsonParser,
     ZeekConnTsvParser,
+    detect_zeek_format,
+    flatten_zeek_row,
     parse_zeek_conn,
+    parse_zeek_conn_text,
 )
 
 __all__ = [
@@ -26,8 +28,11 @@ __all__ = [
     "ZeekConnJsonParser",
     "ZeekConnTsvParser",
     "cap_line",
-    "parse_zeek_conn",
+    "detect_zeek_format",
+    "flatten_zeek_row",
     "parse_file",
+    "parse_zeek_conn",
+    "parse_zeek_conn_text",
 ]
 
 

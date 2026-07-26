@@ -184,3 +184,44 @@ def test_try_parse_row_dict():
     assert result.flow is not None
     assert result.flow.bytes_total == 11
     assert result.flow.direction == "internal"
+
+
+def test_pretty_printed_single_json_object():
+    """Detect + parse multi-line single conn object (not only arrays/JSONL)."""
+    text = """{
+  "ts": 1710213248.123456,
+  "uid": "CSingleObj",
+  "id": {
+    "orig_h": "10.0.0.15",
+    "orig_p": 51234,
+    "resp_h": "203.0.113.50",
+    "resp_p": 443
+  },
+  "proto": "tcp",
+  "service": "ssl",
+  "duration": 1.0,
+  "orig_bytes": 10,
+  "resp_bytes": 20,
+  "conn_state": "SF",
+  "orig_pkts": 1,
+  "resp_pkts": 2
+}
+"""
+    batch = parse_zeek_conn_text(text, source_id="single")
+    assert batch.parser_id == PARSER_ID_JSON
+    assert len(batch.flows) == 1
+    assert batch.unparsed == []
+    f = batch.flows[0]
+    assert f.zeek_uid == "CSingleObj"
+    assert f.src_ip == "10.0.0.15"
+    assert f.bytes_total == 30
+    assert f.direction == "outbound"
+    assert f.raw  # array/object dict path populates raw
+    assert "CSingleObj" in f.raw
+
+
+def test_json_array_populates_raw():
+    batch = parse_zeek_conn(FIXTURES / "zeek_json_minimal.json", source_id="conn_json")
+    assert batch.flows
+    assert batch.flows[0].raw
+    assert "CJsonUid1" in batch.flows[0].raw

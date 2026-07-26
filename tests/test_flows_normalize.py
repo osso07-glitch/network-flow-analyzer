@@ -1,9 +1,14 @@
 """Direction (K17) and coalesce helpers for FlowRecord build."""
 
+import math
 from datetime import datetime, timezone
 
 from net_flow_analyzer.core.models import coalesce_total
-from net_flow_analyzer.normalize.flows import build_flow_record, derive_direction
+from net_flow_analyzer.normalize.flows import (
+    build_flow_record,
+    derive_direction,
+    pick_side_int,
+)
 
 
 def test_direction_outbound_inbound_internal_external():
@@ -80,3 +85,12 @@ def test_build_flow_record_timestamp_end_from_duration():
     )
     assert flow.timestamp_end is not None
     assert abs((flow.timestamp_end - ts).total_seconds() - 2.5) < 1e-6
+
+
+def test_nan_inf_treated_as_unset_for_side_ints():
+    """NaN/Inf on primary must not quarantine; fall back / coalesce as unset."""
+    row = {"orig_bytes": float("nan"), "orig_ip_bytes": 40, "resp_bytes": float("inf")}
+    assert pick_side_int(row, "orig_bytes", "orig_ip_bytes") == 40
+    assert pick_side_int(row, "resp_bytes", "resp_ip_bytes") is None
+    assert coalesce_total(pick_side_int(row, "orig_bytes", "orig_ip_bytes"), None) == 40
+    assert math.isnan(float("nan"))  # sanity for fixture values
