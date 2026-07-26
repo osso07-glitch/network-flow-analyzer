@@ -72,7 +72,12 @@ def load_flows(
     *,
     columns: list[str] | None = None,
 ) -> "pd.DataFrame":  # noqa: F821 — annotated for callers; import locally
-    """Load flows parquet; default columns omit ``raw`` / history / zeek_uid."""
+    """Load flows parquet.
+
+    ``columns=None`` means ``DETECT_COLUMNS`` (no ``raw`` / history / zeek_uid).
+    Pass an explicit column list (or full schema names) for drill-down including
+    ``raw``.
+    """
     import pandas as pd
 
     path = _flows_dir(source_id) / "flows.parquet"

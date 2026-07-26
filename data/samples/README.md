@@ -7,7 +7,7 @@ and tests. IPs use RFC5737 documentation ranges plus private `10.0.0.0/8`.
 |------|---------|
 | `zeek_conn_portscan.log` | Vertical scan: RFC5737 external → many ports on one private host |
 | `zeek_conn_hostscan.log` | Horizontal scan: one src → many private dst IPs, few ports |
-| `zeek_conn_volume_spike.log` | Steady baseline then ~20× byte spike window |
+| `zeek_conn_volume_spike.log` | ≥8×10-minute buckets of baseline then a high-byte spike window (~20×+) |
 | `zeek_conn_rare_dst.log` | ≥100 flows; one rare destination with 5–8 flows |
 | `zeek_conn_long_lived.log` | Mix of short flows + multi-hour connections |
 | `zeek_conn_mixed.json` | JSON-mode Zeek objects (parser smoke) |

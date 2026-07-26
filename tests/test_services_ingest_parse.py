@@ -131,6 +131,7 @@ def test_reparse_marks_analyses_stale():
     )
     r2 = parse_source(info.source_id)
     # same content → same hash; matching pin stays ok
+    assert r2.flows_sha256 == r1.flows_sha256
     log_analysis(
         analysis_id="analysis_diff",
         source_id=info.source_id,
@@ -139,13 +140,28 @@ def test_reparse_marks_analyses_stale():
         status="ok",
         n_findings=0,
     )
-    # re-parse triggers stale for deadbeef pin
+    # re-parse triggers stale for deadbeef pin; matching pin remains ok
     parse_source(info.source_id)
     assert get_analysis("analysis_diff")["status"] == "stale"
+    assert get_analysis("analysis_old")["status"] == "ok"
     assert r2.n_flows >= 1
     assert r2.n_unparsed >= 1
     assert r2.unparsed_rate > 0
     assert r2.unparsed_samples
+
+
+def test_raw_immutable_across_parse():
+    """store_upload copies; parse must not rewrite raw or the project sample."""
+    src = SAMPLES / "zeek_conn_portscan.log"
+    sample_before = src.read_bytes()
+    sample_mtime = src.stat().st_mtime_ns
+    info = store_upload(src)
+    raw_before = Path(info.raw_path).read_bytes()
+    assert raw_before == sample_before
+    parse_source(info.source_id)
+    assert Path(info.raw_path).read_bytes() == raw_before
+    assert src.read_bytes() == sample_before
+    assert src.stat().st_mtime_ns == sample_mtime
 
 
 def test_samples_exist_and_parse_counts():
@@ -173,6 +189,22 @@ def test_samples_exist_and_parse_counts():
             assert report.n_unparsed >= exp["min_unparsed"], name
         assert report.flows_sha256
         assert 0.0 <= report.unparsed_rate <= 1.0
+
+
+def test_volume_spike_has_enough_10m_buckets():
+    """Structural readiness for default volume_spike (bucket_minutes=10, ≥8 buckets).
+
+    No detector_id assertions — only observed 10-minute window count.
+    """
+    import pandas as pd
+
+    info = store_upload(SAMPLES / "zeek_conn_volume_spike.log")
+    report = parse_source(info.source_id)
+    assert report.n_flows >= 50
+    df = load_flows(info.source_id, columns=["timestamp", "bytes_total"])
+    ts = pd.to_datetime(df["timestamp"], utc=True)
+    n_buckets = int(ts.dt.floor("10min").nunique())
+    assert n_buckets >= 8, f"observed_10m_buckets={n_buckets}"
 
 
 def test_load_sample_parses_by_default():
