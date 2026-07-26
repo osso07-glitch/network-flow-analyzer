@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "network-flow-analyzer"
+version = "0.1.0"
+description = "Local Network Traffic / Flow Analyzer for Zeek conn.log and CSV flow exports"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.32.0",
+    "pandas>=2.1.0",
+    "pyarrow>=15.0.0",
+    "python-dateutil>=2.9.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+net-flow-analyzer = "net_flow_analyzer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/net_flow_analyzer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/net_flow_analyzer", "app", "docs", "README.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

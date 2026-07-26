@@ -1,0 +1,15 @@
+services:
+  network-flow-analyzer:
+    build: .
+    ports:
+      # Localhost only on the host — safer default for a no-auth app
+      - "127.0.0.1:8504:8504"
+    volumes:
+      - ./data:/app/data
+      - ./meta:/app/meta
+    environment:
+      NET_FLOW_DATA_DIR: /app/data
+      NET_FLOW_META_DIR: /app/meta
+      NET_FLOW_HOST: 0.0.0.0
+      NET_FLOW_PORT: "8504"
+    restart: unless-stopped
