@@ -1,0 +1,191 @@
+[
+  {
+    "ts": 1710213200.0,
+    "uid": "CMix0000",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58000,
+      "resp_h": "203.0.113.40",
+      "resp_p": 443
+    },
+    "proto": "tcp",
+    "service": "ssl",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213205.0,
+    "uid": "CMix0001",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58001,
+      "resp_h": "203.0.113.40",
+      "resp_p": 80
+    },
+    "proto": "tcp",
+    "service": "http",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213210.0,
+    "uid": "CMix0002",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58002,
+      "resp_h": "203.0.113.40",
+      "resp_p": 443
+    },
+    "proto": "tcp",
+    "service": "ssl",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213215.0,
+    "uid": "CMix0003",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58003,
+      "resp_h": "203.0.113.40",
+      "resp_p": 80
+    },
+    "proto": "tcp",
+    "service": "http",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213220.0,
+    "uid": "CMix0004",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58004,
+      "resp_h": "203.0.113.40",
+      "resp_p": 443
+    },
+    "proto": "tcp",
+    "service": "ssl",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213225.0,
+    "uid": "CMix0005",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58005,
+      "resp_h": "203.0.113.40",
+      "resp_p": 80
+    },
+    "proto": "tcp",
+    "service": "http",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213230.0,
+    "uid": "CMix0006",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58006,
+      "resp_h": "203.0.113.40",
+      "resp_p": 443
+    },
+    "proto": "tcp",
+    "service": "ssl",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213235.0,
+    "uid": "CMix0007",
+    "id": {
+      "orig_h": "10.0.0.60",
+      "orig_p": 58007,
+      "resp_h": "203.0.113.40",
+      "resp_p": 80
+    },
+    "proto": "tcp",
+    "service": "http",
+    "duration": 1.5,
+    "orig_bytes": 900,
+    "resp_bytes": 4500,
+    "conn_state": "SF",
+    "local_orig": true,
+    "local_resp": false,
+    "history": "ShADadfF",
+    "orig_pkts": 9,
+    "resp_pkts": 14
+  },
+  {
+    "ts": 1710213300.0,
+    "uid": "CMixIn001",
+    "id": {
+      "orig_h": "198.51.100.88",
+      "orig_p": 44444,
+      "resp_h": "10.0.0.60",
+      "resp_p": 22
+    },
+    "proto": "tcp",
+    "service": "ssh",
+    "duration": 0.2,
+    "orig_bytes": 80,
+    "resp_bytes": 120,
+    "conn_state": "SF",
+    "local_orig": false,
+    "local_resp": true,
+    "history": "ShADadfF",
+    "orig_pkts": 3,
+    "resp_pkts": 4
+  }
+]
