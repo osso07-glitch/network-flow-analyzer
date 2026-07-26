@@ -113,8 +113,8 @@ def parse_source(
         raise FileNotFoundError(f"Raw log missing: {raw_path}")
 
     tz = tz_name if tz_name is not None else (info.tz_name or "UTC")
-    # column_map reserved for CSV mapped parser (PR5); Zeek path ignores it
-    _ = column_map if column_map is not None else info.column_map
+    # Prefer explicit column_map; fall back to SourceInfo map from ingest (CSV).
+    resolved_map = column_map if column_map is not None else info.column_map
 
     t0 = time.perf_counter()
     batch = parse_file(
@@ -122,6 +122,7 @@ def parse_source(
         source_id=source_id,
         parser_id=parser_id,
         tz_name=tz,
+        column_map=resolved_map,
     )
     duration_ms = int((time.perf_counter() - t0) * 1000)
 

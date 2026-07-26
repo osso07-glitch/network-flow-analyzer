@@ -61,8 +61,14 @@ st.markdown(
     """
 | PR | Scope | Status |
 |----|--------|--------|
-| **1** | Scaffold, Docker, empty multipage app | **Done** |
-| 2+ | Models, parsers, detectors, UI, CLI | Planned |
+| 1 | Scaffold, Docker, multipage app | Done |
+| 2 | Domain models, codecs, SQLite meta | Done |
+| 3 | Zeek conn.log parser + iputil | Done |
+| 4 | Ingest/parse services + samples | Done |
+| 5 | Generic CSV flow parser | Done |
+| 6–9 | Stats, detectors, pipeline (parallel) | In progress |
+| **10** | Explore aggregations + Import/Explore UI | **Done** |
+| 11+ | Anomalies/Report UI, CLI polish | Planned |
 """
 )
 
