@@ -139,11 +139,28 @@ def detectors_by_category(category: str) -> list[DetectorSpec]:
     return [d for d in list_detectors() if d.category == category]
 
 
+def _is_missing_detector_module(err: ModuleNotFoundError, module_name: str) -> bool:
+    """True only when the missing module is the detector itself (not a dep)."""
+    missing = err.name
+    if missing is None:
+        # Fallback: match message when name is unset
+        msg = str(err)
+        return module_name in msg or module_name.rsplit(".", 1)[-1] in msg
+    if missing == module_name:
+        return True
+    # e.g. missing="port_scan" while importing net_flow_analyzer.detectors.port_scan
+    if module_name == missing or module_name.endswith("." + missing):
+        return True
+    return False
+
+
 def ensure_catalog_loaded() -> None:
     """Import (or reload) detector modules so registration side-effects run.
 
-    Missing modules (not yet implemented in this PR) are skipped so the
+    Missing detector modules (not yet implemented) are skipped so the
     registry shell works with an empty catalog until PR7/PR8 land.
+    Transitive ModuleNotFoundError inside an existing detector module is
+    re-raised so typos/missing deps surface instead of a silent empty catalog.
     """
     global _LOADED
     if _REGISTRY:
@@ -158,9 +175,11 @@ def ensure_catalog_loaded() -> None:
                 importlib.reload(sys.modules[name])
             else:
                 importlib.import_module(name)
-        except ModuleNotFoundError:
-            # Detector modules arrive in PR7/PR8
-            continue
+        except ModuleNotFoundError as e:
+            if _is_missing_detector_module(e, name):
+                # Detector modules arrive in PR7/PR8
+                continue
+            raise
     _LOADED = True
 
 

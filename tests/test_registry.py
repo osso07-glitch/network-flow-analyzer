@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from net_flow_analyzer.core.models import AnalysisConfig, AnalysisContext, Finding
 from net_flow_analyzer.detectors import (
@@ -326,3 +327,82 @@ def test_unknown_detector_raises():
         raise AssertionError("expected KeyError")
     except KeyError as e:
         assert "does_not_exist" in str(e)
+
+
+def test_detectors_package_reexports():
+    import net_flow_analyzer.detectors as detectors
+
+    for name in (
+        "AnalysisContext",
+        "DetectorFn",
+        "DetectorSpec",
+        "ParamKind",
+        "ParamSpec",
+        "register",
+        "list_detectors",
+        "ensure_catalog_loaded",
+        "clear_registry_for_tests",
+    ):
+        assert name in detectors.__all__
+        assert hasattr(detectors, name)
+
+
+def test_missing_detector_module_only_is_swallowed():
+    """Missing detector package itself is OK; transitive missing deps are not."""
+    from net_flow_analyzer.detectors.registry import _is_missing_detector_module
+
+    mod = "net_flow_analyzer.detectors.port_scan"
+    assert _is_missing_detector_module(ModuleNotFoundError(mod), mod)
+    assert _is_missing_detector_module(
+        ModuleNotFoundError("port_scan"),
+        mod,
+    )
+    # Transitive dependency must NOT be treated as "missing detector"
+    assert not _is_missing_detector_module(
+        ModuleNotFoundError("totally_missing_dep_xyz"),
+        mod,
+    )
+
+
+def test_ensure_catalog_reraises_transitive_module_not_found(monkeypatch):
+    """If a detector module exists but imports a missing dep, raise."""
+    import importlib
+    import sys
+
+    from net_flow_analyzer.detectors import registry as reg
+
+    clear_registry_for_tests()
+    fake_name = "net_flow_analyzer.detectors.port_scan"
+
+    def boom(name, *args, **kwargs):
+        if name == fake_name or (
+            hasattr(name, "__name__") and getattr(name, "__name__", None) == fake_name
+        ):
+            raise ModuleNotFoundError("totally_missing_dep_xyz")
+        if isinstance(name, str) and name == fake_name:
+            raise ModuleNotFoundError("totally_missing_dep_xyz")
+        # fall through for other modules
+        raise ModuleNotFoundError(name if isinstance(name, str) else str(name))
+
+    # Only the first detector path matters; patch import_module to fail with dep name
+    original_import = importlib.import_module
+
+    def fake_import(name, package=None):
+        if name == fake_name:
+            err = ModuleNotFoundError("No module named 'totally_missing_dep_xyz'")
+            err.name = "totally_missing_dep_xyz"
+            raise err
+        # Other detector modules: report as missing detector (shell OK)
+        if name in reg._DETECTOR_MODULES:
+            err = ModuleNotFoundError(f"No module named '{name}'")
+            err.name = name
+            raise err
+        return original_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", fake_import)
+    # Ensure not already loaded
+    sys.modules.pop(fake_name, None)
+
+    with pytest.raises(ModuleNotFoundError) as ei:
+        ensure_catalog_loaded()
+    assert ei.value.name == "totally_missing_dep_xyz"

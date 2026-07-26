@@ -164,3 +164,70 @@ def test_merge_touching_ok():
     merged = merge_overlapping_intervals([h1, h2])
     assert len(merged) == 1
     assert merged[0].peak == 12
+
+
+def test_flag_zscore_skips_nan_and_inf_candidates():
+    """Non-finite bucket values must not crash int(x); they are skipped."""
+    values = [1, 2, 1, 2, 1, 2, 1, 2, float("nan"), float("inf"), 40]
+    idx = pd.date_range("2026-03-12", periods=len(values), freq="10min", tz="UTC")
+    counts = pd.Series(values, index=idx)
+    # LOO skips candidates whose others include NaN/Inf, so spike may not flag;
+    # critical: no ValueError/OverflowError on non-finite x.
+    flags = flag_zscore_buckets(
+        counts, z_threshold=3.0, min_bucket_count=5, baseline_mode="leave_one_out"
+    )
+    assert isinstance(flags, list)
+    for f in flags:
+        assert isinstance(f.count, int)
+
+
+def test_flag_zscore_nan_elsewhere_does_not_crash_finite_spike():
+    """Finite spike with a NaN elsewhere: skip bad LOO sets; no int(NaN) crash."""
+    values = [1, 2, 1, 2, 1, 2, 1, float("nan"), 1, 2, 40]
+    idx = pd.date_range("2026-03-12", periods=len(values), freq="10min", tz="UTC")
+    counts = pd.Series(values, index=idx)
+    flags = flag_zscore_buckets(
+        counts, z_threshold=3.0, min_bucket_count=5, baseline_mode="leave_one_out"
+    )
+    assert isinstance(flags, list)
+    # MAD path still flags the finite spike (ignores non-finite in baseline)
+    mad_flags = flag_zscore_buckets(
+        counts, z_threshold=3.0, min_bucket_count=5, baseline_mode="mad"
+    )
+    assert len(mad_flags) >= 1
+    assert mad_flags[0].count == 40
+
+
+def test_flag_iqr_skips_non_finite():
+    values = [1, 2, 1, 2, 1, 2, 1, 2, float("nan"), 40]
+    idx = pd.date_range("2026-03-12", periods=len(values), freq="10min", tz="UTC")
+    counts = pd.Series(values, index=idx)
+    flags = flag_iqr(counts, k=1.5, min_bucket_count=5)
+    assert isinstance(flags, list)
+    for f in flags:
+        assert isinstance(f.count, int)
+        assert f.count == 40 or f.count >= 5
+
+
+def test_z_score_rejects_non_finite_inputs():
+    from net_flow_analyzer.stats.baselines import z_score
+
+    assert z_score(float("nan"), 1.0, 1.0) is None
+    assert z_score(1.0, float("nan"), 1.0) is None
+    assert z_score(1.0, 1.0, float("nan")) is None
+    assert z_score(float("inf"), 1.0, 1.0) is None
+
+
+def test_stats_package_reexports():
+    import net_flow_analyzer.stats as stats
+
+    for name in (
+        "BucketFlag",
+        "WindowHit",
+        "utc_day_key",
+        "leave_one_out_scores",
+        "RateBaseline",
+        "flag_zscore_buckets",
+    ):
+        assert name in stats.__all__
+        assert hasattr(stats, name)

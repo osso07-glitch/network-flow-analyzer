@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -32,10 +33,13 @@ class BucketFlag:
 
 
 def iqr_fence(values: Sequence[float], *, k: float = 1.5) -> tuple[float, float, float, float]:
-    """Return Q1, Q3, IQR, upper fence Q3 + k*IQR."""
+    """Return Q1, Q3, IQR, upper fence Q3 + k*IQR (finite values only)."""
     arr = np.asarray(values, dtype=float)
-    q1 = float(np.percentile(arr, 25))
-    q3 = float(np.percentile(arr, 75))
+    finite = arr[np.isfinite(arr)]
+    if len(finite) == 0:
+        return float("nan"), float("nan"), float("nan"), float("nan")
+    q1 = float(np.percentile(finite, 25))
+    q3 = float(np.percentile(finite, 75))
     iqr = q3 - q1
     return q1, q3, iqr, q3 + k * iqr
 
@@ -52,6 +56,7 @@ def flag_zscore_buckets(
 
     ``counts`` index = bucket start, values = rates/counts (observed only).
     Spike bucket is excluded from its own baseline (non-circular).
+    Non-finite candidate values (NaN/Inf) are skipped.
     """
     if counts is None or len(counts) == 0:
         return []
@@ -61,8 +66,10 @@ def flag_zscore_buckets(
 
     if baseline_mode == "mad":
         med, mad = mad_stats(values)
+        if not (math.isfinite(med) and math.isfinite(mad)):
+            return []
         for i, (bstart, x) in enumerate(zip(index, values)):
-            if x < min_bucket_count:
+            if not math.isfinite(x) or x < min_bucket_count:
                 continue
             rz = robust_z_score(x, med, mad)
             if rz is None or rz < z_threshold:
@@ -91,12 +98,14 @@ def flag_zscore_buckets(
 
     # default: leave_one_out
     for i, (bstart, x) in enumerate(zip(index, values)):
-        if x < min_bucket_count:
+        if not math.isfinite(x) or x < min_bucket_count:
             continue
         ms = leave_one_out_mean_std(values, i)
         if ms is None:
             continue
         mu, sigma = ms
+        if not (math.isfinite(mu) and math.isfinite(sigma)):
+            continue
         if len(values) - 1 < min_other_buckets:
             continue
         z = z_score(x, mu, sigma)
@@ -131,20 +140,24 @@ def flag_iqr(
     k: float = 1.5,
     min_bucket_count: int = 5,
 ) -> list[BucketFlag]:
-    """Flag buckets above leave-one-out IQR fence (exclude candidate)."""
+    """Flag buckets above leave-one-out IQR fence (exclude candidate).
+
+    Non-finite candidate values are skipped; fence uses finite others only.
+    """
     if counts is None or len(counts) < 8:
         return []
     values = [float(v) for v in counts.tolist()]
     index = list(counts.index)
     flags: list[BucketFlag] = []
     for i, (bstart, x) in enumerate(zip(index, values)):
-        if x < min_bucket_count:
+        if not math.isfinite(x) or x < min_bucket_count:
             continue
         others = values[:i] + values[i + 1 :]
-        if len(others) < 7:
+        finite_others = [v for v in others if math.isfinite(v)]
+        if len(finite_others) < 7:
             continue
-        q1, q3, iqr, fence = iqr_fence(others, k=k)
-        if x <= fence:
+        q1, q3, iqr, fence = iqr_fence(finite_others, k=k)
+        if not math.isfinite(fence) or x <= fence:
             continue
         flags.append(
             BucketFlag(

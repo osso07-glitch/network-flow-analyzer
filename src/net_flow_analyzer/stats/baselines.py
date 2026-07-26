@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Sequence
 
@@ -29,7 +30,8 @@ class RateBaseline:
 def leave_one_out_mean_std(values: Sequence[float], index: int) -> tuple[float, float] | None:
     """Mean/std of all points except ``index`` (sample std, ddof=1).
 
-    Returns None if fewer than 7 remaining points (design: |X_-i| < 7).
+    Returns None if fewer than 7 remaining points (design: |X_-i| < 7),
+    or if the leave-one-out set has any non-finite values (NaN/Inf).
     """
     arr = np.asarray(values, dtype=float)
     if index < 0 or index >= len(arr):
@@ -37,32 +39,48 @@ def leave_one_out_mean_std(values: Sequence[float], index: int) -> tuple[float, 
     others = np.delete(arr, index)
     if len(others) < 7:
         return None
+    if not np.all(np.isfinite(others)):
+        return None
     mu = float(np.mean(others))
     sigma = float(np.std(others, ddof=1))
+    if not (math.isfinite(mu) and math.isfinite(sigma)):
+        return None
     return mu, sigma
 
 
 def mad_stats(values: Sequence[float]) -> tuple[float, float]:
-    """Return (median, MAD) where MAD = median(|x - median|)."""
+    """Return (median, MAD) where MAD = median(|x - median|).
+
+    Non-finite values are ignored. Empty / all-non-finite → (0.0, 0.0).
+    """
     arr = np.asarray(values, dtype=float)
     if len(arr) == 0:
         return 0.0, 0.0
-    med = float(np.median(arr))
-    mad = float(np.median(np.abs(arr - med)))
+    finite = arr[np.isfinite(arr)]
+    if len(finite) == 0:
+        return 0.0, 0.0
+    med = float(np.median(finite))
+    mad = float(np.median(np.abs(finite - med)))
     return med, mad
 
 
 def z_score(x: float, mean: float, std: float, *, eps: float = 1e-9) -> float | None:
+    if not (math.isfinite(x) and math.isfinite(mean) and math.isfinite(std)):
+        return None
     if std < eps:
         return None
-    return (x - mean) / std
+    z = (x - mean) / std
+    return z if math.isfinite(z) else None
 
 
 def robust_z_score(x: float, median: float, mad: float, *, eps: float = 1e-9) -> float | None:
     """0.6745 * (x - median) / MAD."""
+    if not (math.isfinite(x) and math.isfinite(median) and math.isfinite(mad)):
+        return None
     if mad < eps:
         return None
-    return 0.6745 * (x - median) / mad
+    z = 0.6745 * (x - median) / mad
+    return z if math.isfinite(z) else None
 
 
 def leave_one_out_scores(values: Sequence[float]) -> list[tuple[float, float, float] | None]:
@@ -70,6 +88,9 @@ def leave_one_out_scores(values: Sequence[float]) -> list[tuple[float, float, fl
     out: list[tuple[float, float, float] | None] = []
     arr = list(map(float, values))
     for i, x in enumerate(arr):
+        if not math.isfinite(x):
+            out.append(None)
+            continue
         ms = leave_one_out_mean_std(arr, i)
         if ms is None:
             out.append(None)
