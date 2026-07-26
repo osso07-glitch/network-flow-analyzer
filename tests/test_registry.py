@@ -301,25 +301,27 @@ def test_analysis_context_from_config():
     assert ctx.min_flows_for_stats == 100
 
 
-def test_clear_registry_and_catalog_loads_rule_detectors():
+def test_clear_registry_and_catalog_loads_stat_detectors():
     from net_flow_analyzer.detectors.registry import _REGISTRY
 
     clear_registry_for_tests()
     ensure_catalog_loaded()
-    # PR7 rule detectors register on import; PR8 stats modules still optional.
+    # PR8 statistical detectors register on import; PR7 rule modules still optional.
     ids = list_detector_ids()
-    assert "port_scan" in ids
-    assert "host_scan" in ids
-    assert "long_lived" in ids
-    for did in ("port_scan", "host_scan", "long_lived"):
+    assert "volume_spike" in ids
+    assert "rare_destination" in ids
+    for did in ("volume_spike", "rare_destination"):
         spec = get_detector(did)
         assert spec.apply is not None
-        assert spec.category == "rule"
+        assert spec.category == "statistical"
+    assert get_detector("rare_destination").requires_min_flows == 100
+    assert get_detector("volume_spike").requires_min_flows is None
     clear_registry_for_tests()
     # Raw registry empty; list_detectors()/ensure_catalog_loaded re-import modules.
     assert _REGISTRY == {}
     ensure_catalog_loaded()
-    assert "port_scan" in list_detector_ids()
+    assert "volume_spike" in list_detector_ids()
+    assert "rare_destination" in list_detector_ids()
 
 
 def test_unknown_detector_raises():
